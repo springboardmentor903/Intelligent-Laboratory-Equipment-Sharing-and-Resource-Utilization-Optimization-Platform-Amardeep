@@ -1,0 +1,111 @@
+package com.labresource.platform.common.config;
+
+import com.labresource.platform.auth.filter.JwtAuthenticationFilter;
+import com.labresource.platform.auth.service.JwtService;
+import com.labresource.platform.user.repository.RoleRepository;
+import com.labresource.platform.user.repository.UserRepository;
+import com.labresource.platform.user.repository.UserRoleRepository;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+
+    @Bean
+    public JwtAuthenticationFilter jwtAuthenticationFilter(
+            JwtService jwtService,
+            UserRepository userRepository,
+            UserRoleRepository userRoleRepository,
+            RoleRepository roleRepository) {
+
+        return new JwtAuthenticationFilter(
+                jwtService,
+                userRepository,
+                userRoleRepository,
+                roleRepository
+        );
+    }
+
+    @Bean
+    @Order(2)
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            ApiRateLimitFilter apiRateLimitFilter)
+            throws Exception {
+
+        http
+                .cors(Customizer.withDefaults())
+
+                .csrf(csrf -> csrf.disable())
+
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(
+                                SessionCreationPolicy.STATELESS
+                        )
+                )
+
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint((request, response, authException) ->
+                                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unauthorized"))
+                        .accessDeniedHandler((request, response, accessDeniedException) ->
+                                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Forbidden"))
+                )
+
+                .authorizeHttpRequests(auth -> auth
+
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+
+                        // WebSocket public endpoint - explicit path matcher compatible with Spring Security 7
+                        .requestMatchers(
+                                PathPatternRequestMatcher.pathPattern("/ws/equipment"),
+                                PathPatternRequestMatcher.pathPattern("/ws/equipment/**")
+                        ).permitAll()
+
+                        // Public endpoints
+                        .requestMatchers(
+                                "/error",
+                                "/api/auth/login",
+                                "/api/auth/password-reset/**",
+                                "/api/auth/oauth2/exchange",
+                                "/api/users/register",
+                                "/api/users/apply-system-admin",
+                                "/api/storage/files/**",
+                                "/api/institutions/register",
+                                "/api/health"
+                        ).permitAll()
+
+                        // Public GET endpoints
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/roles",
+                                "/api/institutions",
+                                "/api/institutions/*/departments/public"
+                        ).permitAll()
+
+                        // All other endpoints require authentication
+                        .anyRequest().authenticated()
+                )
+
+                .addFilterBefore(
+                        jwtAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class
+                );
+
+        http.addFilterBefore(apiRateLimitFilter, JwtAuthenticationFilter.class);
+
+        return http.build();
+    }
+}

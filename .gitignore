@@ -1,0 +1,50 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+application-prod.properties
+
+# Java / Maven
+**/target/
+*.class
+*.log
+
+# Node.js / React
+**/node_modules/
+**/dist/
+**/.vite/
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local credentials and private keys
+*.pem
+*.key
+
+# Database backups, dumps, and one-off SQL scripts
+database/backups/
+**/database/backups/
+**/database/
+*.dump
+*.dump.*
+*.bak
+*.sql
+!**/src/main/resources/db/migration/*.sql
+
+# Local archives and binary documents
+*.zip
+*.tar.gz
+*.xlsx
+*.pdf
+xl/
+
+# Postman and local testing collections
+.postman/
+postman/
